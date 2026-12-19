@@ -1,0 +1,1133 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>PokéScanner & Catálogo</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      background-color: #0b1120;
+      color: #f1f5f9;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .card-frame {
+      aspect-ratio: 63 / 88;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col pb-24">
+
+  <!-- Barra Superior -->
+  <header class="sticky top-0 z-30 bg-slate-950/90 backdrop-blur border-b border-slate-800">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-rose-500 flex items-center justify-center shadow-lg font-black text-slate-950 text-lg">
+          P
+        </div>
+        <div>
+          <h1 class="font-bold text-base leading-tight text-white">PokéScanner</h1>
+          <p class="text-[11px] text-slate-400">Catálogo local con IA</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="btn-backup-open" title="Backup y exportar" class="px-2.5 py-2 rounded-xl bg-slate-900 border border-slate-800 hover:bg-slate-800 text-xs font-medium text-slate-200 flex items-center gap-1.5">
+          <span>💾</span>
+          <span class="hidden sm:inline">Backup</span>
+        </button>
+
+        <button id="btn-apikey-open" title="Configurar API Key de Gemini" class="px-2.5 py-2 rounded-xl bg-slate-900 border border-slate-800 hover:bg-slate-800 text-xs font-medium text-slate-200 flex items-center gap-1.5">
+          <span id="apikey-dot" class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+          <span class="hidden sm:inline">API Key</span>
+          <span>⚙️</span>
+        </button>
+
+        <button id="btn-scanner-open" class="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow-lg shadow-amber-500/20">
+          <span>📷</span>
+          <span>Escanear</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Contenido Principal -->
+  <main class="max-w-6xl w-full mx-auto px-4 pt-4 flex-1 space-y-4">
+
+    <!-- Estadísticas -->
+    <section class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5">
+        <p class="text-[11px] uppercase tracking-wider text-slate-400">Total copias</p>
+        <p id="stat-total" class="text-2xl font-bold text-white mt-0.5">0</p>
+      </div>
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5">
+        <p class="text-[11px] uppercase tracking-wider text-slate-400">Cartas únicas</p>
+        <p id="stat-unique" class="text-2xl font-bold text-amber-400 mt-0.5">0</p>
+      </div>
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5">
+        <p class="text-[11px] uppercase tracking-wider text-slate-400">Valor estimado</p>
+        <p id="stat-value" class="text-2xl font-bold text-emerald-400 mt-0.5">0,00 €</p>
+      </div>
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5">
+        <p class="text-[11px] uppercase tracking-wider text-slate-400">Tipo principal</p>
+        <p id="stat-top-type" class="text-lg font-bold text-sky-400 mt-1 truncate">—</p>
+      </div>
+    </section>
+
+    <!-- Barra de búsqueda y filtros -->
+    <section class="bg-slate-900/80 border border-slate-800 rounded-2xl p-3 space-y-2.5">
+      <div class="flex flex-col sm:flex-row gap-2">
+        <input id="search-input" type="text" placeholder="Buscar por nombre, set o número..." class="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-400" />
+        <div class="flex gap-2">
+          <button id="btn-manual-add" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white whitespace-nowrap">+ Manual</button>
+          <button id="btn-view-grid" class="px-3 py-2 rounded-xl bg-amber-400 text-slate-950 text-xs font-bold">Álbum</button>
+          <button id="btn-view-table" class="px-3 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold">Tabla</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <select id="filter-type" class="bg-slate-950 border border-slate-800 rounded-xl px-2.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-400">
+          <option value="">Todos los tipos</option>
+        </select>
+        <select id="filter-set" class="bg-slate-950 border border-slate-800 rounded-xl px-2.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-400">
+          <option value="">Todos los sets</option>
+        </select>
+        <select id="filter-lang" class="bg-slate-950 border border-slate-800 rounded-xl px-2.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-400">
+          <option value="">Todos los idiomas</option>
+        </select>
+        <select id="sort-by" class="bg-slate-950 border border-slate-800 rounded-xl px-2.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-400">
+          <option value="recent">Más recientes</option>
+          <option value="name">Nombre (A-Z)</option>
+          <option value="value_desc">Mayor valor (€)</option>
+          <option value="copies_desc">Más copias</option>
+        </select>
+      </div>
+    </section>
+
+    <!-- Catálogo -->
+    <section id="catalog-container">
+      <div id="empty-state" class="hidden text-center py-16 px-4 bg-slate-900/40 border border-dashed border-slate-800 rounded-3xl">
+        <div class="text-4xl mb-3">🃏</div>
+        <h2 class="text-lg font-bold text-white">Tu catálogo está vacío</h2>
+        <p class="text-sm text-slate-400 mt-1 max-w-md mx-auto">Pulsa en <strong>Escanear</strong> para fotografiar tus cartas Pokémon y catalogarlas automáticamente con IA.</p>
+      </div>
+
+      <div id="catalog-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3"></div>
+
+      <div id="catalog-table-wrap" class="hidden overflow-x-auto bg-slate-900/90 border border-slate-800 rounded-2xl">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-slate-950 text-slate-400 uppercase text-[10px]">
+            <tr>
+              <th class="px-3 py-2.5">Carta</th>
+              <th class="px-3 py-2.5">Set / Nº</th>
+              <th class="px-3 py-2.5">Tipo</th>
+              <th class="px-3 py-2.5">Rareza</th>
+              <th class="px-3 py-2.5">Idioma</th>
+              <th class="px-3 py-2.5 text-right">Valor</th>
+              <th class="px-3 py-2.5 text-center">Copias</th>
+              <th class="px-3 py-2.5 text-right">Acción</th>
+            </tr>
+          </thead>
+          <tbody id="catalog-table-body" class="divide-y divide-slate-800/80"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Inputs ocultos para Cámara Nativa y Galería -->
+  <input id="input-native-cam" type="file" accept="image/*" capture="environment" class="hidden" />
+  <input id="input-gallery" type="file" accept="image/*" class="hidden" />
+  <input id="input-import-json" type="file" accept=".json,application/json" class="hidden" />
+
+  <!-- Modal API Key -->
+  <div id="modal-apikey" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-md p-5 space-y-4 shadow-2xl">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-bold text-white">API Key de Gemini</h2>
+          <p class="text-xs text-slate-400">Necesaria para el escáner con IA (gemini-2.5-flash)</p>
+        </div>
+        <button id="btn-apikey-close" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+
+      <div class="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-3 text-xs text-amber-200">
+        Antes de escanear, introduce tu API Key gratuita de <strong>Google AI Studio</strong>.
+      </div>
+
+      <div class="space-y-1.5">
+        <label for="input-apikey" class="text-xs font-medium text-slate-300">Pega tu clave gratuita de Google AI Studio:</label>
+        <div class="relative">
+          <input id="input-apikey" type="password" placeholder="AIzaSy..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 pr-10 text-sm text-white focus:outline-none focus:border-amber-400" />
+          <button id="btn-toggle-key-vis" type="button" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-sm">👁</button>
+        </div>
+        <p class="text-[11px] text-slate-400 leading-relaxed">Tu clave se guarda únicamente en este navegador (<code>localStorage</code>) y solo se envía a la API oficial de Google.</p>
+      </div>
+
+      <div class="flex items-center justify-between">
+        <span id="apikey-status-badge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-rose-500/20 text-rose-300">● No configurada</span>
+        <button id="btn-apikey-clear" class="text-xs text-rose-400 hover:underline hidden">Borrar clave</button>
+      </div>
+
+      <div class="flex gap-2 pt-1">
+        <button id="btn-apikey-cancel" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-semibold text-white">Cancelar</button>
+        <button id="btn-apikey-save" class="flex-1 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-sm font-bold text-slate-950">Guardar clave</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Escáner -->
+  <div id="modal-scanner" class="hidden fixed inset-0 z-40 bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-md max-h-[95vh] overflow-y-auto p-4 space-y-3 shadow-2xl">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h2 class="text-base font-bold text-white">Escáner IA de Cartas</h2>
+          <p class="text-[11px] text-slate-400">Usa cámara en directo, cámara nativa o galería</p>
+        </div>
+        <button id="btn-scanner-close" class="text-slate-400 hover:text-white text-xl leading-none px-1">&times;</button>
+      </div>
+
+      <!-- Visor -->
+      <div class="relative w-full aspect-[3/4] bg-slate-950 rounded-2xl overflow-hidden border border-slate-800 flex items-center justify-center">
+        <video id="camera-video" autoplay playsinline muted class="w-full h-full object-cover hidden"></video>
+        <img id="captured-preview" alt="Vista previa" class="w-full h-full object-contain hidden" />
+        <div id="camera-placeholder" class="text-center p-6 space-y-2">
+          <div class="text-4xl">📷</div>
+          <p class="text-xs text-slate-400">Pulsa <strong>Cámara en vivo</strong>, <strong>Cámara nativa</strong> o <strong>Galería</strong> para capturar tu carta.</p>
+        </div>
+        <!-- Marco guía 63x88 -->
+        <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
+          <div class="w-[68%] card-frame border-2 border-amber-400/90 rounded-xl shadow-[0_0_0_999px_rgba(2,6,23,0.45)]"></div>
+        </div>
+        <canvas id="camera-canvas" class="hidden"></canvas>
+      </div>
+
+      <!-- Controles de captura -->
+      <div id="scan-controls-live" class="grid grid-cols-2 gap-2">
+        <button id="btn-capture-frame" class="col-span-2 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-sm hidden">📸 Capturar foto</button>
+        <button id="btn-retake-frame" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs hidden">↺ Repetir</button>
+        <button id="btn-analyze-ai" class="py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs hidden">✨ Analizar con Gemini</button>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2">
+        <button id="btn-start-live-cam" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-200 flex flex-col items-center gap-0.5">
+          <span>🎥</span><span>Cámara en vivo</span>
+        </button>
+        <button id="btn-open-native-cam" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-200 flex flex-col items-center gap-0.5">
+          <span>📱</span><span>Cámara nativa</span>
+        </button>
+        <button id="btn-open-gallery" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-200 flex flex-col items-center gap-0.5">
+          <span>🖼️</span><span>Galería</span>
+        </button>
+      </div>
+
+      <div id="scan-status" class="hidden text-xs p-3 rounded-xl bg-slate-950 border border-slate-800 text-slate-300"></div>
+    </div>
+  </div>
+
+  <!-- Modal Formulario de Carta (Añadir / Editar) -->
+  <div id="modal-card-form" class="hidden fixed inset-0 z-40 bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-lg max-h-[95vh] overflow-y-auto p-5 space-y-4 shadow-2xl">
+      <div class="flex items-start justify-between">
+        <h2 id="form-title" class="text-lg font-bold text-white">Ficha de Carta</h2>
+        <button id="btn-form-close" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+
+      <!-- Vista previa de imagen + búsqueda oficial -->
+      <div class="flex gap-3 items-start">
+        <div class="w-24 shrink-0 card-frame rounded-xl overflow-hidden bg-slate-950 border border-slate-800 flex items-center justify-center">
+          <img id="form-img-preview" alt="Carta" class="w-full h-full object-contain" />
+        </div>
+        <div class="flex-1 space-y-2">
+          <p class="text-[11px] text-slate-400">Imagen oficial renderizada (sin manos ni fondo) o tu foto escaneada:</p>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" id="btn-fetch-official" class="px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-semibold">🔍 Buscar oficial</button>
+            <button type="button" id="btn-use-scanned" class="hidden px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-semibold">Usar mi foto</button>
+          </div>
+          <div id="official-thumbs" class="flex gap-1.5 overflow-x-auto no-scrollbar pt-1"></div>
+        </div>
+      </div>
+
+      <form id="card-form" class="space-y-2.5 text-xs">
+        <input id="f-id" type="hidden" />
+        <input id="f-image" type="hidden" />
+        <input id="f-scanned-image" type="hidden" />
+        <input id="f-nombre-en" type="hidden" />
+
+        <div class="grid grid-cols-2 gap-2">
+          <div class="col-span-2 sm:col-span-1">
+            <label class="text-slate-400 block mb-1">Nombre *</label>
+            <input id="f-nombre" required type="text" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-amber-400" />
+          </div>
+          <div class="col-span-2 sm:col-span-1">
+            <label class="text-slate-400 block mb-1">Set / Colección</label>
+            <input id="f-set" type="text" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-amber-400" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="text-slate-400 block mb-1">Número</label>
+            <input id="f-numero" type="text" placeholder="025/198" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-amber-400" />
+          </div>
+          <div>
+            <label class="text-slate-400 block mb-1">Tipo</label>
+            <input id="f-tipo" type="text" placeholder="Fuego" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-amber-400" />
+          </div>
+          <div>
+            <label class="text-slate-400 block mb-1">PS / HP</label>
+            <input id="f-ps" type="text" placeholder="120" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-amber-400" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="text-slate-400 block mb-1">Rareza</label>
+            <input id="f-rareza" type="text" placeholder="Rara Holo" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-amber-400" />
+          </div>
+          <div>
+            <label class="text-slate-400 block mb-1">Idioma</label>
+            <select id="f-idioma" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-2 py-2 text-white focus:outline-none focus:border-amber-400">
+              <option value="Español">Español</option>
+              <option value="Inglés">Inglés</option>
+              <option value="Japonés">Japonés</option>
+              <option value="Otro">Otro</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-slate-400 block mb-1">Estado</label>
+            <select id="f-estado" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-2 py-2 text-white focus:outline-none focus:border-amber-400">
+              <option value="Near Mint">Near Mint</option>
+              <option value="Excelente">Excelente</option>
+              <option value="Jugada">Jugada</option>
+              <option value="Dañada">Dañada</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-slate-400 block mb-1">Valor estimado (€)</label>
+            <input id="f-valor" type="number" step="0.01" min="0" placeholder="0.00" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-amber-400" />
+          </div>
+          <div>
+            <label class="text-slate-400 block mb-1">Copias</label>
+            <input id="f-copias" type="number" min="1" value="1" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-amber-400" />
+          </div>
+        </div>
+
+        <div class="flex gap-2 pt-2">
+          <button type="button" id="btn-form-cancel" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-semibold text-white">Cancelar</button>
+          <button type="submit" id="btn-form-save" class="flex-1 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-sm font-bold text-slate-950">Guardar carta</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Aviso de Carta Repetida -->
+  <div id="modal-duplicate" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-amber-500/40 rounded-3xl w-full max-w-sm p-5 space-y-4 shadow-2xl text-center">
+      <div class="text-4xl">⚠️</div>
+      <div>
+        <h3 class="text-lg font-bold text-white">¡Carta repetida!</h3>
+        <p class="text-xs text-slate-300 mt-1">Esta carta ya existe en tu catálogo y no se ha añadido una ficha duplicada.</p>
+      </div>
+      <div class="bg-slate-950 border border-slate-800 rounded-2xl p-3 flex items-center gap-3 text-left">
+        <img id="dup-img" alt="Repetida" class="w-14 card-frame object-contain rounded-lg bg-slate-900 shrink-0" />
+        <div class="text-xs space-y-0.5 min-w-0">
+          <p id="dup-name" class="font-bold text-white truncate"></p>
+          <p id="dup-meta" class="text-slate-400 truncate"></p>
+          <p id="dup-copies" class="text-amber-400 font-semibold"></p>
+        </div>
+      </div>
+      <div class="flex gap-2">
+        <button id="btn-dup-cancel" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white">Cancelar / No añadir</button>
+        <button id="btn-dup-add-copy" class="flex-1 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-xs font-bold text-slate-950">Sumar +1 copia</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Backup -->
+  <div id="modal-backup" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-sm p-5 space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-white">Backup y Exportación</h3>
+        <button id="btn-backup-close" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+      <p class="text-xs text-slate-400">Tu catálogo se guarda en este dispositivo (<code>localStorage</code>). Exporta copias de seguridad cuando quieras.</p>
+      <div class="space-y-2 pt-1">
+        <button id="btn-export-csv" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">📊 Descargar catálogo en CSV</button>
+        <button id="btn-export-json" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold">💾 Descargar respaldo JSON</button>
+        <button id="btn-import-json-trigger" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold">📂 Importar respaldo JSON</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] max-w-[92vw] px-4 py-2.5 rounded-2xl text-xs font-semibold shadow-2xl border transition-all"></div>
+
+  <script>
+    const STORAGE_KEY = "pokescanner_catalogo_v1";
+    const API_KEY_STORAGE = "pokescanner_gemini_key";
+    const GEMINI_MODEL = "gemini-2.5-flash";
+
+    let catalog = [];
+    let currentView = "grid";
+    let activeStream = null;
+    let lastCapturedDataUrl = "";
+    let pendingDuplicateId = null;
+    let isSavingCard = false;
+
+    const $ = (id) => document.getElementById(id);
+
+    function showToast(msg, type = "info") {
+      const el = $("toast");
+      el.textContent = msg;
+      el.className = "fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] max-w-[92vw] px-4 py-2.5 rounded-2xl text-xs font-semibold shadow-2xl border";
+      if (type === "error") {
+        el.classList.add("bg-rose-950/95", "border-rose-500/60", "text-rose-100");
+      } else if (type === "success") {
+        el.classList.add("bg-emerald-950/95", "border-emerald-500/60", "text-emerald-100");
+      } else if (type === "warn") {
+        el.classList.add("bg-amber-950/95", "border-amber-500/60", "text-amber-100");
+      } else {
+        el.classList.add("bg-slate-900/95", "border-slate-700", "text-slate-100");
+      }
+      el.classList.remove("hidden");
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.add("hidden"), 4500);
+    }
+
+    function formatEuro(val) {
+      const num = Number(val) || 0;
+      return num.toLocaleString("es-ES", { style: "currency", currency: "EUR" });
+    }
+
+    function normalizarTexto(texto) {
+      return (texto || "")
+        .toString()
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9\s]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    function normalizarNumero(num) {
+      const raw = (num || "").toString().trim();
+      if (!raw) return "";
+      const left = raw.split("/")[0].replace(/\D/g, "");
+      return left ? String(parseInt(left, 10)) : normalizarTexto(raw);
+    }
+
+    function buscarDuplicado(nuevaCarta, excluirId = "") {
+      const nNombre = normalizarTexto(nuevaCarta.nombre);
+      const nSet = normalizarTexto(nuevaCarta.set);
+      const nNum = normalizarNumero(nuevaCarta.numero);
+      if (!nNombre) return null;
+
+      return catalog.find((c) => {
+        if (excluirId && c.id === excluirId) return false;
+        const cNombre = normalizarTexto(c.nombre);
+        if (cNombre !== nNombre) return false;
+        const cSet = normalizarTexto(c.set);
+        const cNum = normalizarNumero(c.numero);
+        if (nNum && cNum && nNum === cNum) return true;
+        if (nSet && cSet && nSet === cSet) return true;
+        return false;
+      }) || null;
+    }
+
+    function loadCatalog() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        catalog = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(catalog)) catalog = [];
+      } catch {
+        catalog = [];
+      }
+    }
+
+    function saveCatalog() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(catalog));
+    }
+
+    function getApiKey() {
+      return (localStorage.getItem(API_KEY_STORAGE) || "").trim();
+    }
+
+    function updateApiKeyUI() {
+      const hasKey = !!getApiKey();
+      const dot = $("apikey-dot");
+      const badge = $("apikey-status-badge");
+      const clearBtn = $("btn-apikey-clear");
+
+      if (hasKey) {
+        dot.className = "w-2.5 h-2.5 rounded-full bg-emerald-400";
+        badge.className = "text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300";
+        badge.textContent = "● Configurada";
+        clearBtn.classList.remove("hidden");
+      } else {
+        dot.className = "w-2.5 h-2.5 rounded-full bg-rose-500";
+        badge.className = "text-xs font-semibold px-2.5 py-1 rounded-full bg-rose-500/20 text-rose-300";
+        badge.textContent = "● No configurada";
+        clearBtn.classList.add("hidden");
+      }
+    }
+
+    function openApiKeyModal() {
+      $("input-apikey").value = getApiKey();
+      updateApiKeyUI();
+      $("modal-apikey").classList.remove("hidden");
+    }
+
+    function closeApiKeyModal() {
+      $("modal-apikey").classList.add("hidden");
+    }
+
+    function getTypeBadgeClass(tipo) {
+      const t = normalizarTexto(tipo);
+      if (t.includes("fuego") || t.includes("fire")) return "bg-orange-500/20 text-orange-300";
+      if (t.includes("agua") || t.includes("water")) return "bg-sky-500/20 text-sky-300";
+      if (t.includes("planta") || t.includes("grass")) return "bg-emerald-500/20 text-emerald-300";
+      if (t.includes("rayo") || t.includes("electric")) return "bg-amber-500/20 text-amber-300";
+      if (t.includes("psiquico") || t.includes("psychic")) return "bg-fuchsia-500/20 text-fuchsia-300";
+      if (t.includes("lucha") || t.includes("fighting")) return "bg-red-500/20 text-red-300";
+      if (t.includes("oscuro") || t.includes("dark")) return "bg-slate-600/30 text-slate-300";
+      if (t.includes("metal") || t.includes("steel")) return "bg-zinc-500/25 text-zinc-200";
+      if (t.includes("dragon")) return "bg-indigo-500/25 text-indigo-300";
+      return "bg-slate-800 text-slate-300";
+    }
+
+    function populateFilters() {
+      const types = [...new Set(catalog.map((c) => c.tipo).filter(Boolean))].sort();
+      const sets = [...new Set(catalog.map((c) => c.set).filter(Boolean))].sort();
+      const langs = [...new Set(catalog.map((c) => c.idioma).filter(Boolean))].sort();
+
+      const updateSelect = (id, label, items) => {
+        const sel = $(id);
+        const cur = sel.value;
+        sel.innerHTML = `<option value="">${label}</option>` + items.map((i) => `<option value="${escapeHtml(i)}">${escapeHtml(i)}</option>`).join("");
+        if (items.includes(cur)) sel.value = cur;
+      };
+
+      updateSelect("filter-type", "Todos los tipos", types);
+      updateSelect("filter-set", "Todos los sets", sets);
+      updateSelect("filter-lang", "Todos los idiomas", langs);
+    }
+
+    function escapeHtml(str) {
+      return (str || "").toString().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function renderStats() {
+      const totalCopies = catalog.reduce((s, c) => s + (Number(c.copias) || 1), 0);
+      const totalValue = catalog.reduce((s, c) => s + (Number(c.valor) || 0) * (Number(c.copias) || 1), 0);
+      const typeCounts = {};
+      catalog.forEach((c) => {
+        if (!c.tipo) return;
+        typeCounts[c.tipo] = (typeCounts[c.tipo] || 0) + (Number(c.copias) || 1);
+      });
+      const topType = Object.entries(typeCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || "—";
+
+      $("stat-total").textContent = totalCopies;
+      $("stat-unique").textContent = catalog.length;
+      $("stat-value").textContent = formatEuro(totalValue);
+      $("stat-top-type").textContent = topType;
+    }
+
+    function getFilteredCatalog() {
+      const q = normalizarTexto($("search-input").value);
+      const fType = $("filter-type").value;
+      const fSet = $("filter-set").value;
+      const fLang = $("filter-lang").value;
+      const sort = $("sort-by").value;
+
+      let list = catalog.filter((c) => {
+        if (fType && c.tipo !== fType) return false;
+        if (fSet && c.set !== fSet) return false;
+        if (fLang && c.idioma !== fLang) return false;
+        if (q) {
+          const hay = normalizarTexto(`${c.nombre} ${c.set} ${c.numero} ${c.rareza}`);
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      if (sort === "name") list.sort((a, b) => (a.nombre || "").localeCompare(b.nombre || ""));
+      else if (sort === "value_desc") list.sort((a, b) => (Number(b.valor) || 0) - (Number(a.valor) || 0));
+      else if (sort === "copies_desc") list.sort((a, b) => (Number(b.copias) || 1) - (Number(a.copias) || 1));
+      else list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+      return list;
+    }
+
+    function renderCatalog() {
+      renderStats();
+      populateFilters();
+
+      const list = getFilteredCatalog();
+      const empty = $("empty-state");
+      const grid = $("catalog-grid");
+      const tableWrap = $("catalog-table-wrap");
+      const tbody = $("catalog-table-body");
+
+      if (list.length === 0) {
+        empty.classList.remove("hidden");
+        grid.classList.add("hidden");
+        tableWrap.classList.add("hidden");
+        return;
+      }
+
+      empty.classList.add("hidden");
+
+      if (currentView === "grid") {
+        grid.classList.remove("hidden");
+        tableWrap.classList.add("hidden");
+        grid.innerHTML = list.map((c) => `
+          <article class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden flex flex-col hover:border-amber-400/50 transition">
+            <div class="relative card-frame bg-slate-950 overflow-hidden cursor-pointer" data-edit-id="${c.id}">
+              ${c.image ? `<img src="${escapeHtml(c.image)}" alt="${escapeHtml(c.nombre)}" loading="lazy" class="w-full h-full object-contain" />` : `<div class="w-full h-full flex items-center justify-center text-3xl text-slate-700">🃏</div>`}
+              <span class="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-slate-950/90 border border-slate-700 text-[10px] font-bold text-amber-300">x${c.copias || 1}</span>
+            </div>
+            <div class="p-2.5 flex-1 flex flex-col justify-between gap-2">
+              <div>
+                <h3 class="font-bold text-xs text-white truncate">${escapeHtml(c.nombre)}</h3>
+                <p class="text-[10px] text-slate-400 truncate">${escapeHtml(c.set || "Set desc.")} ${c.numero ? `· #${escapeHtml(c.numero)}` : ""}</p>
+                <div class="flex items-center justify-between mt-1.5 gap-1">
+                  <span class="text-[10px] px-1.5 py-0.5 rounded-md font-semibold ${getTypeBadgeClass(c.tipo)}">${escapeHtml(c.tipo || "—")}</span>
+                  <span class="text-[11px] font-bold text-emerald-400">${formatEuro(c.valor)}</span>
+                </div>
+              </div>
+              <div class="flex items-center justify-between gap-1 pt-1 border-t border-slate-800/80">
+                <div class="flex items-center gap-1">
+                  <button data-dec-id="${c.id}" class="w-6 h-6 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white">-</button>
+                  <button data-inc-id="${c.id}" class="w-6 h-6 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white">+</button>
+                </div>
+                <div class="flex items-center gap-1">
+                  <button data-edit-id="${c.id}" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-200">Editar</button>
+                  <button data-del-id="${c.id}" class="px-1.5 py-1 rounded-lg bg-rose-950/60 hover:bg-rose-900 text-[10px] text-rose-300">🗑</button>
+                </div>
+              </div>
+            </div>
+          </article>
+        `).join("");
+      } else {
+        grid.classList.add("hidden");
+        tableWrap.classList.remove("hidden");
+        tbody.innerHTML = list.map((c) => `
+          <tr class="hover:bg-slate-800/40">
+            <td class="px-3 py-2 font-semibold text-white whitespace-nowrap">${escapeHtml(c.nombre)}</td>
+            <td class="px-3 py-2 text-slate-400 whitespace-nowrap">${escapeHtml(c.set || "—")} ${c.numero ? `#${escapeHtml(c.numero)}` : ""}</td>
+            <td class="px-3 py-2 whitespace-nowrap"><span class="px-1.5 py-0.5 rounded text-[10px] ${getTypeBadgeClass(c.tipo)}">${escapeHtml(c.tipo || "—")}</span></td>
+            <td class="px-3 py-2 text-slate-300 whitespace-nowrap">${escapeHtml(c.rareza || "—")}</td>
+            <td class="px-3 py-2 text-slate-300 whitespace-nowrap">${escapeHtml(c.idioma || "—")}</td>
+            <td class="px-3 py-2 text-right font-bold text-emerald-400 whitespace-nowrap">${formatEuro(c.valor)}</td>
+            <td class="px-3 py-2 text-center whitespace-nowrap">
+              <div class="inline-flex items-center gap-1.5">
+                <button data-dec-id="${c.id}" class="w-5 h-5 rounded bg-slate-800 text-white">-</button>
+                <span class="font-bold text-amber-300">${c.copias || 1}</span>
+                <button data-inc-id="${c.id}" class="w-5 h-5 rounded bg-slate-800 text-white">+</button>
+              </div>
+            </td>
+            <td class="px-3 py-2 text-right whitespace-nowrap">
+              <button data-edit-id="${c.id}" class="text-sky-400 hover:underline mr-2">Editar</button>
+              <button data-del-id="${c.id}" class="text-rose-400 hover:underline">Borrar</button>
+            </td>
+          </tr>
+        `).join("");
+      }
+    }
+
+    // Cámara
+    function stopLiveCamera() {
+      if (activeStream) {
+        activeStream.getTracks().forEach((t) => t.stop());
+        activeStream = null;
+      }
+      $("camera-video").srcObject = null;
+      $("camera-video").classList.add("hidden");
+      $("btn-capture-frame").classList.add("hidden");
+    }
+
+    async function startLiveCamera() {
+      stopLiveCamera();
+      $("captured-preview").classList.add("hidden");
+      $("btn-retake-frame").classList.add("hidden");
+      $("btn-analyze-ai").classList.add("hidden");
+      $("scan-status").classList.add("hidden");
+
+      try {
+        activeStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" } },
+          audio: false
+        });
+        const video = $("camera-video");
+        video.srcObject = activeStream;
+        video.classList.remove("hidden");
+        $("camera-placeholder").classList.add("hidden");
+        $("btn-capture-frame").classList.remove("hidden");
+      } catch (err) {
+        showToast("No se pudo abrir la cámara en directo. Usa 'Cámara nativa'.", "warn");
+      }
+    }
+
+    function setCapturedImage(dataUrl) {
+      stopLiveCamera();
+      lastCapturedDataUrl = dataUrl;
+      $("camera-placeholder").classList.add("hidden");
+      $("captured-preview").src = dataUrl;
+      $("captured-preview").classList.remove("hidden");
+      $("btn-retake-frame").classList.remove("hidden");
+      $("btn-analyze-ai").classList.remove("hidden");
+      $("scan-status").classList.add("hidden");
+    }
+
+    function handleFileInput(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => setCapturedImage(reader.result);
+      reader.readAsDataURL(file);
+      e.target.value = "";
+    }
+
+    function captureFrameFromVideo() {
+      const video = $("camera-video");
+      if (!video.videoWidth) return;
+      const canvas = $("camera-canvas");
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(video, 0, 0);
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+      setCapturedImage(dataUrl);
+    }
+
+    function openScannerModal() {
+      if (!getApiKey()) {
+        openApiKeyModal();
+        return;
+      }
+      $("modal-scanner").classList.remove("hidden");
+      startLiveCamera();
+    }
+
+    function closeScannerModal() {
+      stopLiveCamera();
+      $("modal-scanner").classList.add("hidden");
+    }
+
+    // Análisis con Gemini 2.5 Flash
+    async function analyzeWithGemini() {
+      const apiKey = getApiKey();
+      if (!apiKey) {
+        openApiKeyModal();
+        return;
+      }
+      if (!lastCapturedDataUrl) {
+        showToast("Primero haz una foto o selecciona una imagen.", "warn");
+        return;
+      }
+
+      const status = $("scan-status");
+      status.classList.remove("hidden");
+      status.textContent = "Analizando la carta con Gemini 2.5 Flash...";
+      $("btn-analyze-ai").disabled = true;
+
+      try {
+        const parts = lastCapturedDataUrl.split(",");
+        const mimeMatch = parts[0].match(/:(.*?);/);
+        const mimeType = mimeMatch ? mimeMatch[1] : "image/jpeg";
+        const base64Data = parts[1];
+
+        const prompt = `Analiza esta foto de una carta Pokémon y devuelve ÚNICAMENTE un objeto JSON válido (sin markdown, sin comillas invertidas) con estas claves exactas:
+{
+  "nombre": "nombre exacto que aparece en la carta",
+  "nombreEnIngles": "nombre del Pokémon en inglés para buscarla en pokemontcg.io",
+  "set": "nombre del set o colección en español si lo reconoces o vacío",
+  "numero": "número de la carta (ej: 025/198 o 9/25)",
+  "tipo": "tipo principal en español (Fuego, Agua, Planta, Rayo, Psíquico, Lucha, Oscuro, Metal, Dragón, Incoloro, Entrenador)",
+  "ps": "puntos de salud solo número si aplica",
+  "rareza": "rareza estimada en español",
+  "idioma": "Español, Inglés, Japonés u Otro",
+  "estado": "Near Mint, Excelente, Jugada o Dañada",
+  "valor": 0.5
+}`;
+
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+        const res = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{
+              parts: [
+                { text: prompt },
+                { inline_data: { mime_type: mimeType, data: base64Data } }
+              ]
+            }],
+            generationConfig: {
+              temperature: 0.1,
+              responseMimeType: "application/json"
+            }
+          })
+        });
+
+        if (!res.ok) {
+          const errText = await res.text();
+          throw new Error(`Error del servidor (${res.status}). ${errText}`);
+        }
+
+        const data = await res.json();
+        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+        const cleaned = rawText.replace(/```json|```/g, "").trim();
+        const parsed = JSON.parse(cleaned);
+
+        closeScannerModal();
+        openCardForm({
+          nombre: parsed.nombre || "",
+          nombreEnIngles: parsed.nombreEnIngles || parsed.nombre || "",
+          set: parsed.set || "",
+          numero: parsed.numero || "",
+          tipo: parsed.tipo || "",
+          ps: parsed.ps || "",
+          rareza: parsed.rareza || "",
+          idioma: parsed.idioma || "Español",
+          estado: parsed.estado || "Near Mint",
+          valor: parsed.valor || 0,
+          copias: 1,
+          image: lastCapturedDataUrl,
+          scannedImage: lastCapturedDataUrl
+        }, true);
+
+      } catch (err) {
+        status.textContent = "Error al analizar.";
+        showToast(err.message || "Error al conectar con Gemini.", "error");
+      } finally {
+        $("btn-analyze-ai").disabled = false;
+      }
+    }
+
+    // Buscar imagen oficial renderizada en Pokémon TCG API
+    async function fetchOfficialImages(queryName, cardNumber = "") {
+      const nameClean = (queryName || "").trim();
+      if (!nameClean) return [];
+      const thumbs = $("official-thumbs");
+      thumbs.innerHTML = `<span class="text-[11px] text-slate-400">Buscando oficial...</span>`;
+
+      try {
+        const numLeft = normalizarNumero(cardNumber);
+        let q = `name:"${nameClean.replace(/"/g, "")}"`;
+        if (numLeft) q += ` number:${numLeft}`;
+
+        let res = await fetch(`https://api.pokemontcg.io/v2/cards?q=${encodeURIComponent(q)}&pageSize=6`);
+        let json = res.ok ? await res.json() : { data: [] };
+
+        if (!json.data || json.data.length === 0) {
+          res = await fetch(`https://api.pokemontcg.io/v2/cards?q=${encodeURIComponent(`name:"${nameClean.replace(/"/g, "")}"`)}&pageSize=6`);
+          json = res.ok ? await res.json() : { data: [] };
+        }
+
+        const items = (json.data || []).filter((i) => i.images && i.images.small);
+        if (items.length === 0) {
+          thumbs.innerHTML = `<span class="text-[11px] text-slate-500">No encontrada</span>`;
+          return [];
+        }
+
+        thumbs.innerHTML = items.map((item) => `
+          <img src="${item.images.small}" data-large="${item.images.large || item.images.small}" title="${escapeHtml(item.set?.name || "")}" class="w-11 card-frame object-contain rounded border border-slate-700 hover:border-amber-400 cursor-pointer shrink-0 bg-slate-950" />
+        `).join("");
+
+        thumbs.querySelectorAll("img").forEach((img) => {
+          img.addEventListener("click", () => {
+            const url = img.getAttribute("data-large");
+            $("f-image").value = url;
+            $("form-img-preview").src = url;
+          });
+        });
+
+        return items;
+      } catch {
+        thumbs.innerHTML = `<span class="text-[11px] text-rose-400">Error de red</span>`;
+        return [];
+      }
+    }
+
+    async function openCardForm(data = {}, autoFetchOfficial = false) {
+      $("form-title").textContent = data.id ? "Editar Carta" : "Nueva Carta";
+      $("f-id").value = data.id || "";
+      $("f-nombre").value = data.nombre || "";
+      $("f-nombre-en").value = data.nombreEnIngles || data.nombre || "";
+      $("f-set").value = data.set || "";
+      $("f-numero").value = data.numero || "";
+      $("f-tipo").value = data.tipo || "";
+      $("f-ps").value = data.ps || "";
+      $("f-rareza").value = data.rareza || "";
+      $("f-idioma").value = data.idioma || "Español";
+      $("f-estado").value = data.estado || "Near Mint";
+      $("f-valor").value = data.valor ?? "";
+      $("f-copias").value = data.copias || 1;
+      $("f-image").value = data.image || "";
+      $("f-scanned-image").value = data.scannedImage || "";
+      $("form-img-preview").src = data.image || "";
+      $("official-thumbs").innerHTML = "";
+
+      if (data.scannedImage) $("btn-use-scanned").classList.remove("hidden");
+      else $("btn-use-scanned").classList.add("hidden");
+
+      $("modal-card-form").classList.remove("hidden");
+
+      if (autoFetchOfficial && (data.nombreEnIngles || data.nombre)) {
+        const items = await fetchOfficialImages(data.nombreEnIngles || data.nombre, data.numero);
+        if (items.length > 0) {
+          const best = items[0].images.large || items[0].images.small;
+          $("f-image").value = best;
+          $("form-img-preview").src = best;
+          showToast("Imagen oficial encontrada y aplicada.", "success");
+        }
+      }
+    }
+
+    function closeCardForm() {
+      $("modal-card-form").classList.add("hidden");
+    }
+
+    function handleSaveCard(e) {
+      e.preventDefault();
+      if (isSavingCard) return;
+      isSavingCard = true;
+      $("btn-form-save").disabled = true;
+
+      try {
+        const id = $("f-id").value.trim();
+        const nueva = {
+          nombre: $("f-nombre").value.trim(),
+          nombreEnIngles: $("f-nombre-en").value.trim(),
+          set: $("f-set").value.trim(),
+          numero: $("f-numero").value.trim(),
+          tipo: $("f-tipo").value.trim(),
+          ps: $("f-ps").value.trim(),
+          rareza: $("f-rareza").value.trim(),
+          idioma: $("f-idioma").value,
+          estado: $("f-estado").value,
+          valor: parseFloat($("f-valor").value) || 0,
+          copias: Math.max(1, parseInt($("f-copias").value, 10) || 1),
+          image: $("f-image").value.trim(),
+          scannedImage: $("f-scanned-image").value.trim()
+        };
+
+        // Comprobación estricta de duplicados
+        const dup = buscarDuplicado(nueva, id);
+        if (dup) {
+          pendingDuplicateId = dup.id;
+          $("dup-img").src = dup.image || "";
+          $("dup-name").textContent = dup.nombre;
+          $("dup-meta").textContent = `${dup.set || "Sin set"} ${dup.numero ? `· #${dup.numero}` : ""}`;
+          $("dup-copies").textContent = `Actualmente tienes: ${dup.copias || 1} copia(s)`;
+          $("modal-duplicate").classList.remove("hidden");
+          return;
+        }
+
+        if (id) {
+          const idx = catalog.findIndex((c) => c.id === id);
+          if (idx !== -1) catalog[idx] = { ...catalog[idx], ...nueva };
+          showToast("Carta actualizada.", "success");
+        } else {
+          catalog.unshift({ ...nueva, id: "card_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6), createdAt: Date.now() });
+          showToast("Carta añadida al catálogo.", "success");
+        }
+
+        saveCatalog();
+        renderCatalog();
+        closeCardForm();
+      } finally {
+        isSavingCard = false;
+        $("btn-form-save").disabled = false;
+      }
+    }
+
+    // Exportar / Importar
+    function downloadBlob(content, filename, type) {
+      const blob = new Blob([content], { type });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function exportCSV() {
+      const headers = ["Nombre", "Set", "Numero", "Tipo", "PS", "Rareza", "Idioma", "Estado", "ValorEUR", "Copias"];
+      const rows = catalog.map((c) => [c.nombre, c.set, c.numero, c.tipo, c.ps, c.rareza, c.idioma, c.estado, c.valor, c.copias].map((v) => `"${(v ?? "").toString().replace(/"/g, '""')}"`).join(","));
+      downloadBlob([headers.join(","), ...rows].join("\n"), "pokescanner_catalogo.csv", "text/csv;charset=utf-8");
+      showToast("CSV descargado.", "success");
+    }
+
+    function exportJSON() {
+      downloadBlob(JSON.stringify(catalog, null, 2), "pokescanner_backup.json", "application/json");
+      showToast("Respaldo JSON descargado.", "success");
+    }
+
+    function importJSON(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(reader.result);
+          if (!Array.isArray(data)) throw new Error("Formato inválido");
+          let added = 0;
+          data.forEach((item) => {
+            if (!item || !item.nombre) return;
+            if (!buscarDuplicado(item)) {
+              catalog.push({ ...item, id: item.id || ("imp_" + Date.now() + Math.random()) });
+              added++;
+            }
+          });
+          saveCatalog();
+          renderCatalog();
+          $("modal-backup").classList.add("hidden");
+          showToast(`Importación completada: ${added} carta(s) nueva(s).`, "success");
+        } catch {
+          showToast("El archivo JSON no es válido.", "error");
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = "";
+    }
+
+    // Eventos
+    function bindEvents() {
+      $("btn-apikey-open").addEventListener("click", openApiKeyModal);
+      $("btn-apikey-close").addEventListener("click", closeApiKeyModal);
+      $("btn-apikey-cancel").addEventListener("click", closeApiKeyModal);
+      $("btn-toggle-key-vis").addEventListener("click", () => {
+        const inp = $("input-apikey");
+        inp.type = inp.type === "password" ? "text" : "password";
+      });
+      $("btn-apikey-save").addEventListener("click", () => {
+        const val = $("input-apikey").value.trim();
+        if (!val) return showToast("Introduce una clave válida.", "warn");
+        localStorage.setItem(API_KEY_STORAGE, val);
+        updateApiKeyUI();
+        closeApiKeyModal();
+        showToast("API Key guardada correctamente.", "success");
+      });
+      $("btn-apikey-clear").addEventListener("click", () => {
+        localStorage.removeItem(API_KEY_STORAGE);
+        $("input-apikey").value = "";
+        updateApiKeyUI();
+        showToast("API Key eliminada.", "info");
+      });
+
+      $("btn-scanner-open").addEventListener("click", openScannerModal);
+      $("btn-scanner-close").addEventListener("click", closeScannerModal);
+      $("btn-start-live-cam").addEventListener("click", startLiveCamera);
+      $("btn-capture-frame").addEventListener("click", captureFrameFromVideo);
+      $("btn-retake-frame").addEventListener("click", startLiveCamera);
+      $("btn-analyze-ai").addEventListener("click", analyzeWithGemini);
+      $("btn-open-native-cam").addEventListener("click", () => $("input-native-cam").click());
+      $("btn-open-gallery").addEventListener("click", () => $("input-gallery").click());
+      $("input-native-cam").addEventListener("change", handleFileInput);
+      $("input-gallery").addEventListener("change", handleFileInput);
+
+      $("btn-manual-add").addEventListener("click", () => openCardForm({ idioma: "Español", estado: "Near Mint", copias: 1 }));
+      $("btn-form-close").addEventListener("click", closeCardForm);
+      $("btn-form-cancel").addEventListener("click", closeCardForm);
+      $("card-form").addEventListener("submit", handleSaveCard);
+      $("btn-fetch-official").addEventListener("click", () => fetchOfficialImages($("f-nombre-en").value || $("f-nombre").value, $("f-numero").value));
+      $("btn-use-scanned").addEventListener("click", () => {
+        const s = $("f-scanned-image").value;
+        if (s) {
+          $("f-image").value = s;
+          $("form-img-preview").src = s;
+        }
+      });
+
+      $("btn-dup-cancel").addEventListener("click", () => {
+        pendingDuplicateId = null;
+        $("modal-duplicate").classList.add("hidden");
+      });
+      $("btn-dup-add-copy").addEventListener("click", () => {
+        if (pendingDuplicateId) {
+          const item = catalog.find((c) => c.id === pendingDuplicateId);
+          if (item) item.copias = (Number(item.copias) || 1) + 1;
+          saveCatalog();
+          renderCatalog();
+          showToast("Se ha sumado +1 copia a la carta existente.", "success");
+        }
+        pendingDuplicateId = null;
+        $("modal-duplicate").classList.add("hidden");
+        closeCardForm();
+      });
+
+      $("btn-backup-open").addEventListener("click", () => $("modal-backup").classList.remove("hidden"));
+      $("btn-backup-close").addEventListener("click", () => $("modal-backup").classList.add("hidden"));
+      $("btn-export-csv").addEventListener("click", exportCSV);
+      $("btn-export-json").addEventListener("click", exportJSON);
+      $("btn-import-json-trigger").addEventListener("click", () => $("input-import-json").click());
+      $("input-import-json").addEventListener("change", importJSON);
+
+      ["search-input", "filter-type", "filter-set", "filter-lang", "sort-by"].forEach((id) => {
+        $(id).addEventListener("input", renderCatalog);
+        $(id).addEventListener("change", renderCatalog);
+      });
+
+      $("btn-view-grid").addEventListener("click", () => {
+        currentView = "grid";
+        $("btn-view-grid").className = "px-3 py-2 rounded-xl bg-amber-400 text-slate-950 text-xs font-bold";
+        $("btn-view-table").className = "px-3 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold";
+        renderCatalog();
+      });
+      $("btn-view-table").addEventListener("click", () => {
+        currentView = "table";
+        $("btn-view-table").className = "px-3 py-2 rounded-xl bg-amber-400 text-slate-950 text-xs font-bold";
+        $("btn-view-grid").className = "px-3 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold";
+        renderCatalog();
+      });
+
+      $("catalog-container").addEventListener("click", (e) => {
+        const inc = e.target.closest("[data-inc-id]");
+        const dec = e.target.closest("[data-dec-id]");
+        const edit = e.target.closest("[data-edit-id]");
+        const del = e.target.closest("[data-del-id]");
+
+        if (inc) {
+          const item = catalog.find((c) => c.id === inc.getAttribute("data-inc-id"));
+          if (item) { item.copias = (Number(item.copias) || 1) + 1; saveCatalog(); renderCatalog(); }
+        } else if (dec) {
+          const item = catalog.find((c) => c.id === dec.getAttribute("data-dec-id"));
+          if (item && (Number(item.copias) || 1) > 1) { item.copias -= 1; saveCatalog(); renderCatalog(); }
+        } else if (edit) {
+          const item = catalog.find((c) => c.id === edit.getAttribute("data-edit-id"));
+          if (item) openCardForm(item, false);
+        } else if (del) {
+          const id = del.getAttribute("data-del-id");
+          catalog = catalog.filter((c) => c.id !== id);
+          saveCatalog();
+          renderCatalog();
+          showToast("Carta eliminada del catálogo.", "info");
+        }
+      });
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      loadCatalog();
+      updateApiKeyUI();
+      bindEvents();
+      renderCatalog();
+    });
+  </script>
+</body>
+</html>
